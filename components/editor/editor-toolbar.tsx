@@ -11,9 +11,12 @@ import {
   Wand2,
   Info,
   Plus,
+  Loader2,
+  Check,
 } from "lucide-react"
 import { cn } from "@/lib/utils"
 import { Button } from "@/components/ui/button"
+import { useEditor } from "@/components/editor/editor-context"
 
 type TabId = "subtitles" | "silences" | "templates" | "text" | "settings"
 
@@ -80,6 +83,9 @@ function PanelHeader({ title, description }: { title: string; description: strin
 }
 
 function SubtitlesPanel() {
+  const { generateSubtitles, isTranscribing, subtitles, transcribeError, videoUrl } = useEditor()
+  const hasSubtitles = subtitles.length > 0
+
   return (
     <div>
       <PanelHeader
@@ -87,13 +93,42 @@ function SubtitlesPanel() {
         description="Genera subtítulos precisos en segundos. La IA transcribe tu audio y los sincroniza automáticamente con el video."
       />
 
-      <Button className="h-auto w-full flex-col items-start gap-1 whitespace-normal rounded-xl bg-primary px-4 py-4 text-left text-primary-foreground hover:bg-primary/90">
+      <Button
+        onClick={() => generateSubtitles()}
+        disabled={isTranscribing}
+        className="h-auto w-full flex-col items-start gap-1 whitespace-normal rounded-xl bg-primary px-4 py-4 text-left text-primary-foreground hover:bg-primary/90 disabled:opacity-80"
+      >
         <span className="flex items-center gap-2 text-sm font-semibold">
-          <Sparkles className="h-4 w-4 shrink-0" aria-hidden="true" />
-          Generar Subtítulos Automáticos
+          {isTranscribing ? (
+            <Loader2 className="h-4 w-4 shrink-0 animate-spin" aria-hidden="true" />
+          ) : (
+            <Sparkles className="h-4 w-4 shrink-0" aria-hidden="true" />
+          )}
+          {isTranscribing ? "Generando subtítulos…" : "Generar Subtítulos Automáticos"}
         </span>
-        <span className="text-xs font-normal text-primary-foreground/80">Detección de idioma incluida</span>
+        <span className="text-xs font-normal text-primary-foreground/80">
+          {isTranscribing ? "Transcribiendo el audio con IA" : "Detección de idioma incluida"}
+        </span>
       </Button>
+
+      {!videoUrl && !isTranscribing && (
+        <p className="mt-2 text-[11px] leading-relaxed text-muted-foreground">
+          Sugerencia: importa un video para transcribir su audio real. Sin video se genera una demostración.
+        </p>
+      )}
+
+      {transcribeError && (
+        <p className="mt-2 text-[11px] leading-relaxed text-destructive">{transcribeError}</p>
+      )}
+
+      {hasSubtitles && !isTranscribing && (
+        <div className="mt-3 flex items-center gap-2 rounded-lg border border-primary/40 bg-primary/10 p-3 text-xs text-foreground">
+          <Check className="h-4 w-4 shrink-0 text-primary" aria-hidden="true" />
+          <span>
+            {subtitles.length} segmentos generados y añadidos a la línea de tiempo.
+          </span>
+        </div>
+      )}
 
       <ol className="mt-5 space-y-3">
         {[
