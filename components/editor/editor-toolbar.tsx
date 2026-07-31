@@ -13,16 +13,22 @@ import {
   Plus,
   Loader2,
   Check,
+  Film,
+  Clapperboard,
+  Trash2,
+  Crosshair,
+  Split,
 } from "lucide-react"
 import { cn } from "@/lib/utils"
 import { Button } from "@/components/ui/button"
-import { useEditor } from "@/components/editor/editor-context"
+import { useEditor, formatTime } from "@/components/editor/editor-context"
 
-type TabId = "subtitles" | "silences" | "templates" | "text" | "settings"
+type TabId = "subtitles" | "silences" | "shorts" | "templates" | "text" | "settings"
 
 const TABS: { id: TabId; label: string; icon: typeof Captions }[] = [
   { id: "subtitles", label: "Subtítulos IA", icon: Captions },
   { id: "silences", label: "Cortar Silencios", icon: Scissors },
+  { id: "shorts", label: "Shorts", icon: Film },
   { id: "templates", label: "Plantillas", icon: LayoutTemplate },
   { id: "text", label: "Texto", icon: Type },
   { id: "settings", label: "Configuración", icon: Settings },
@@ -65,6 +71,7 @@ export function EditorToolbar() {
       <div className="min-h-0 flex-1 overflow-y-auto p-4">
         {active === "subtitles" && <SubtitlesPanel />}
         {active === "silences" && <SilencesPanel />}
+        {active === "shorts" && <ShortsPanel />}
         {active === "templates" && <TemplatesPanel />}
         {active === "text" && <TextPanel />}
         {active === "settings" && <SettingsPanel />}
@@ -155,9 +162,26 @@ function SubtitlesPanel() {
   )
 }
 
+const GAP_OPTIONS = [
+  { label: "0.3s", value: 0.3 },
+  { label: "0.5s", value: 0.5 },
+  { label: "1.0s", value: 1 },
+]
+
 function SilencesPanel() {
+  const { cutSilences, isProcessingSilences, removedRegions, removedDuration, clearRemovedRegions } = useEditor()
   const [removePauses, setRemovePauses] = useState(true)
   const [removeFillers, setRemoveFillers] = useState(false)
+  const [minGap, setMinGap] = useState(0.5)
+  const [lastCount, setLastCount] = useState<number | null>(null)
+
+  async function handleProcess() {
+    const count = await cutSilences({
+      minGap: removePauses ? minGap : Number.POSITIVE_INFINITY,
+      removeFillers,
+    })
+    setLastCount(count)
+  }
 
   return (
     <div>
@@ -168,7 +192,7 @@ function SilencesPanel() {
 
       <div className="space-y-3">
         <ToggleRow
-          label="Eliminar pausas > 0.5s"
+          label={`Eliminar pausas > ${minGap}s`}
           hint="Recorta silencios largos entre frases"
           checked={removePauses}
           onChange={setRemovePauses}
@@ -182,19 +206,180 @@ function SilencesPanel() {
       </div>
 
       <div className="mt-4 rounded-lg border border-border bg-secondary/40 p-3">
-        <div className="mb-1 flex items-center justify-between text-xs">
-          <span className="text-muted-foreground">Sensibilidad de detección</span>
-          <span className="font-medium text-foreground">Media</span>
-        </div>
-        <div className="h-1.5 w-full rounded-full bg-secondary">
-          <div className="h-full w-1/2 rounded-full bg-accent" />
+        <p className="mb-2 text-xs text-muted-foreground">Umbral de pausa</p>
+        <div className="flex gap-2">
+          {GAP_OPTIONS.map((o) => (
+            <button
+              key={o.value}
+              type="button"
+              onClick={() => setMinGap(o.value)}
+              className={cn(
+                "flex-1 rounded-md border px-2 py-1.5 text-xs font-medium transition-colors",
+                minGap === o.value
+                  ? "border-primary bg-primary/15 text-primary"
+                  : "border-border bg-card text-muted-foreground hover:text-foreground",
+              )}
+            >
+              {o.label}
+            </button>
+          ))}
         </div>
       </div>
 
-      <Button className="mt-5 w-full gap-2 bg-primary text-primary-foreground hover:bg-primary/90">
-        <Wand2 className="h-4 w-4" aria-hidden="true" />
-        Procesar con IA
+      <Button
+        onClick={handleProcess}
+        disabled={isProcessingSilences}
+        className="mt-5 w-full gap-2 bg-primary text-primary-foreground hover:bg-primary/90 disabled:opacity-80"
+      >
+        {isProcessingSilences ? (
+          <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
+        ) : (
+          <Wand2 className="h-4 w-4" aria-hidden="true" />
+        )}
+        {isProcessingSilences ? "Procesando con IA…" : "Procesar con IA"}
       </Button>
+
+      {removedRegions.length > 0 && !isProcessingSilences && (
+        <div className="mt-4 rounded-lg border border-primary/40 bg-primary/10 p-3">
+          <div className="flex items-center gap-2 text-xs text-foreground">
+            <Check className="h-4 w-4 shrink-0 text-primary" aria-hidden="true" />
+            <span>
+              {removedRegions.length} recortes ·{" "}
+              <span className="font-mono">{formatTime(removedDuration)}</span> eliminados
+            </span>
+          </div>
+          <button
+            type="button"
+            onClick={clearRemovedRegions}
+            className="mt-2 flex items-center gap-1.5 text-[11px] text-muted-foreground transition-colors hover:text-destructive"
+          >
+            <Trash2 className="h-3 w-3" aria-hidden="true" />
+            Deshacer todos los cortes
+          </button>
+        </div>
+      )}
+
+      <div className="mt-5 flex items-start gap-2 rounded-lg border border-border bg-secondary/50 p-3">
+        <Info className="mt-0.5 h-4 w-4 shrink-0 text-accent" aria-hidden="true" />
+        <p className="text-[11px] leading-relaxed text-muted-foreground">
+          Los cortes son no destructivos: se marcan en rojo en la línea de tiempo y se omiten al reproducir. Puedes
+          deshacerlos cuando quieras.
+        </p>
+      </div>
+    </div>
+  )
+}
+
+const SHORT_PRESETS = [15, 30, 45, 60]
+
+function ShortsPanel() {
+  const { createEqualShorts, createShortFromPlayhead, clips, removeClip, clearClips, currentTime, seek } = useEditor()
+  const [seconds, setSeconds] = useState(30)
+  const editorClips = clips.filter((c) => c.source === "editor")
+
+  return (
+    <div>
+      <PanelHeader
+        title="Shorts"
+        description="Genera clips verticales listos para redes. Define la duración y divide el video o extrae un fragmento desde el cabezal."
+      />
+
+      <label className="text-xs font-medium text-muted-foreground" htmlFor="short-length">
+        Longitud del short (segundos)
+      </label>
+      <div className="mt-2 flex items-center gap-2">
+        <input
+          id="short-length"
+          type="number"
+          min={1}
+          max={180}
+          value={seconds}
+          onChange={(e) => setSeconds(Math.max(1, Math.min(180, Number(e.target.value) || 1)))}
+          className="h-10 w-full rounded-lg border border-border bg-card px-3 text-sm text-foreground outline-none focus:border-primary"
+        />
+        <span className="text-xs text-muted-foreground">seg</span>
+      </div>
+      <div className="mt-2 flex gap-2">
+        {SHORT_PRESETS.map((p) => (
+          <button
+            key={p}
+            type="button"
+            onClick={() => setSeconds(p)}
+            className={cn(
+              "flex-1 rounded-md border px-2 py-1 text-xs font-medium transition-colors",
+              seconds === p
+                ? "border-primary bg-primary/15 text-primary"
+                : "border-border bg-card text-muted-foreground hover:text-foreground",
+            )}
+          >
+            {p}s
+          </button>
+        ))}
+      </div>
+
+      <div className="mt-4 space-y-2">
+        <Button
+          onClick={() => createEqualShorts(seconds)}
+          className="w-full justify-start gap-2 bg-primary text-primary-foreground hover:bg-primary/90"
+        >
+          <Split className="h-4 w-4" aria-hidden="true" />
+          Dividir todo en clips de {seconds}s
+        </Button>
+        <Button
+          onClick={() => createShortFromPlayhead(seconds)}
+          variant="outline"
+          className="w-full justify-start gap-2 border-border bg-transparent hover:bg-secondary"
+        >
+          <Crosshair className="h-4 w-4" aria-hidden="true" />
+          Extraer {seconds}s desde {formatTime(currentTime)}
+        </Button>
+      </div>
+
+      {editorClips.length > 0 && (
+        <div className="mt-5">
+          <div className="mb-2 flex items-center justify-between">
+            <span className="text-xs font-semibold text-foreground">{editorClips.length} clips creados</span>
+            <button
+              type="button"
+              onClick={clearClips}
+              className="text-[11px] text-muted-foreground transition-colors hover:text-destructive"
+            >
+              Limpiar
+            </button>
+          </div>
+          <ul className="space-y-2">
+            {editorClips.map((c) => (
+              <li
+                key={c.id}
+                className="flex items-center gap-2 rounded-lg border border-border bg-card p-2 text-xs"
+              >
+                <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-md bg-primary/15 text-primary">
+                  <Clapperboard className="h-3.5 w-3.5" aria-hidden="true" />
+                </span>
+                <button
+                  type="button"
+                  onClick={() => seek(c.start)}
+                  className="min-w-0 flex-1 truncate text-left text-foreground hover:text-primary"
+                  title={`Ir a ${formatTime(c.start)}`}
+                >
+                  {c.name}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => removeClip(c.id)}
+                  aria-label={`Eliminar ${c.name}`}
+                  className="shrink-0 text-muted-foreground transition-colors hover:text-destructive"
+                >
+                  <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
+                </button>
+              </li>
+            ))}
+          </ul>
+          <p className="mt-3 text-[11px] leading-relaxed text-muted-foreground">
+            Tip: crea varios shorts y únelos en el diálogo de exportación.
+          </p>
+        </div>
+      )}
     </div>
   )
 }

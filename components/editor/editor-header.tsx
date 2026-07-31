@@ -8,7 +8,7 @@ import { Button } from "@/components/ui/button"
 import { useEditor } from "@/components/editor/editor-context"
 
 export function EditorHeader() {
-  const { importVideo, fileName } = useEditor()
+  const { importVideo, fileName, setExportOpen } = useEditor()
   const inputRef = useRef<HTMLInputElement>(null)
 
   function onFileChange(e: React.ChangeEvent<HTMLInputElement>) {
@@ -59,7 +59,11 @@ export function EditorHeader() {
         >
           <Share2 className="h-4 w-4" aria-hidden="true" />
         </Button>
-        <Button size="sm" className="gap-2 bg-primary text-primary-foreground hover:bg-primary/90">
+        <Button
+          size="sm"
+          onClick={() => setExportOpen(true)}
+          className="gap-2 bg-primary text-primary-foreground hover:bg-primary/90"
+        >
           <Download className="h-4 w-4" aria-hidden="true" />
           Exportar video
         </Button>

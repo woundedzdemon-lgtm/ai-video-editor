@@ -3,6 +3,7 @@ import { EditorHeader } from "@/components/editor/editor-header"
 import { EditorToolbar } from "@/components/editor/editor-toolbar"
 import { VideoCanvas } from "@/components/editor/video-canvas"
 import { Timeline } from "@/components/editor/timeline"
+import { ExportDialog } from "@/components/editor/export-dialog"
 
 export default function Page() {
   return (
@@ -17,6 +18,7 @@ export default function Page() {
           </div>
         </div>
       </main>
+      <ExportDialog />
     </EditorProvider>
   )
 }

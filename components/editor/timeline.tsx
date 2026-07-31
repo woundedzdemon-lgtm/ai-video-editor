@@ -3,7 +3,7 @@
 import type React from "react"
 
 import { useCallback, useRef, useState } from "react"
-import { Video, AudioLines, Captions, ZoomIn, ZoomOut, Magnet } from "lucide-react"
+import { Video, AudioLines, Captions, ZoomIn, ZoomOut, Magnet, Scissors } from "lucide-react"
 import { cn } from "@/lib/utils"
 import { useEditor, formatTime, type Subtitle } from "@/components/editor/editor-context"
 
@@ -22,9 +22,12 @@ const PLACEHOLDER_BLOCKS = [
 ]
 
 export function Timeline() {
-  const { currentTime, duration, seek, subtitles } = useEditor()
+  const { currentTime, duration, seek, subtitles, removedRegions, clips } = useEditor()
   const trackRef = useRef<HTMLDivElement>(null)
   const [dragging, setDragging] = useState(false)
+
+  const editorClips = clips.filter((c) => c.source === "editor")
+  const pct = (t: number) => (duration > 0 ? (t / duration) * 100 : 0)
 
   const playhead = duration > 0 ? (currentTime / duration) * 100 : 0
 
@@ -159,6 +162,33 @@ export function Timeline() {
               })}
             </div>
           </div>
+
+          {/* Removed regions (silences / cut words) — spans all tracks below the ruler */}
+          {removedRegions.map((r) => (
+            <div
+              key={r.id}
+              className="pointer-events-none absolute bottom-0 top-6 z-[5] border-x border-destructive/70 bg-destructive/25"
+              style={{
+                left: `${pct(r.start)}%`,
+                width: `${Math.max(0.4, pct(r.end - r.start))}%`,
+                backgroundImage:
+                  "repeating-linear-gradient(45deg, transparent, transparent 4px, rgba(0,0,0,0.15) 4px, rgba(0,0,0,0.15) 8px)",
+              }}
+              title={`Eliminado (${r.reason}): ${formatTime(r.start)}–${formatTime(r.end)}`}
+            />
+          ))}
+
+          {/* Clip boundary markers on the ruler */}
+          {editorClips.map((c) => (
+            <div
+              key={c.id}
+              className="pointer-events-none absolute top-0 z-[6] h-6 border-l border-primary"
+              style={{ left: `${pct(c.start)}%` }}
+              title={c.name}
+            >
+              <Scissors className="absolute left-0.5 top-0.5 h-2.5 w-2.5 text-primary" aria-hidden="true" />
+            </div>
+          ))}
 
           {/* Playhead */}
           <div

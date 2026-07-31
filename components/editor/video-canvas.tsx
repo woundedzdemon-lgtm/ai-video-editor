@@ -32,9 +32,11 @@ export function VideoCanvas() {
     handleTimeUpdate,
     handleLoadedMetadata,
     subtitles,
+    runCommand,
   } = useEditor()
 
   const [prompt, setPrompt] = useState("")
+  const [feedback, setFeedback] = useState<{ ok: boolean; message: string } | null>(null)
 
   const activeCaption = subtitles.find((s) => currentTime >= s.start && currentTime < s.end)
   const progress = duration > 0 ? (currentTime / duration) * 100 : 0
@@ -42,7 +44,9 @@ export function VideoCanvas() {
   function handleSubmit(e: React.FormEvent) {
     e.preventDefault()
     if (!prompt.trim()) return
-    setPrompt("")
+    const result = runCommand(prompt)
+    setFeedback(result)
+    if (result.ok) setPrompt("")
   }
 
   function skip(delta: number) {
@@ -168,6 +172,19 @@ export function VideoCanvas() {
       {/* AI prompt box */}
       <div className="shrink-0 border-t border-border bg-sidebar px-6 py-4">
         <form onSubmit={handleSubmit} className="mx-auto max-w-3xl">
+          {feedback && (
+            <div
+              className={cn(
+                "mb-2 flex items-center gap-2 rounded-lg border px-3 py-2 text-xs",
+                feedback.ok
+                  ? "border-primary/40 bg-primary/10 text-foreground"
+                  : "border-destructive/40 bg-destructive/10 text-foreground",
+              )}
+            >
+              <Sparkles className="h-3.5 w-3.5 shrink-0 text-primary" aria-hidden="true" />
+              <span className="text-pretty">{feedback.message}</span>
+            </div>
+          )}
           <div className="flex items-end gap-2 rounded-xl border border-border bg-card p-2 focus-within:border-primary">
             <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-primary/15 text-primary">
               <Sparkles className="h-4 w-4" aria-hidden="true" />
@@ -198,9 +215,10 @@ export function VideoCanvas() {
 
           <div className="mt-2 flex flex-wrap gap-2">
             {[
-              { icon: Scissors, label: "Eliminar muletillas" },
-              { icon: Sparkles, label: "Resaltar palabras clave" },
-              { icon: Play, label: "Crear resumen de 30s" },
+              { icon: Scissors, label: "Elimina las muletillas" },
+              { icon: Scissors, label: "Corta los silencios" },
+              { icon: Sparkles, label: "Corta cuando diga 'ahora'" },
+              { icon: Play, label: "Crea shorts cada 30 segundos" },
             ].map((s) => {
               const Icon = s.icon
               return (
